@@ -5,7 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#183B56">
   <meta name="robots" content="noindex,nofollow">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pre-op">
   <title>Anesth Pre-op Reports</title>
+
+  <!-- PWA Manifest & Icons -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+
   <style>
     :root {
       color-scheme: light;
@@ -42,33 +53,43 @@
     }
 
     /* แถบแจ้งเตือนเฉพาะเมื่อเปิดผ่าน LINE / In-App Browser */
-    .inapp-banner {
+    .top-banner {
       display: none;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       padding: 10px 14px;
-      background: #FFFBEB;
-      border-bottom: 1px solid #FDE68A;
-      color: #92400E;
       font-size: 13px;
       line-height: 1.4;
       flex-shrink: 0;
     }
 
-    .inapp-banner.show {
+    .top-banner.show {
       display: flex;
     }
 
-    .inapp-actions {
+    .inapp-banner {
+      background: #FFFBEB;
+      border-bottom: 1px solid #FDE68A;
+      color: #92400E;
+    }
+
+    .install-banner {
+      background: #EBF7F6;
+      border-bottom: 1px solid #99F6E4;
+      color: var(--navy);
+    }
+
+    .banner-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
     }
 
-    .inapp-link {
-      padding: 6px 10px;
+    .banner-btn {
+      border: 0;
+      padding: 6px 12px;
       border-radius: 8px;
       background: var(--navy);
       color: #fff;
@@ -76,16 +97,22 @@
       font-weight: 600;
       font-size: 12.5px;
       white-space: nowrap;
+      cursor: pointer;
     }
 
-    .inapp-close {
+    .banner-btn.teal {
+      background: var(--teal);
+    }
+
+    .banner-close {
       border: 0;
       background: transparent;
-      color: #92400E;
+      color: inherit;
       font-size: 18px;
       line-height: 1;
       padding: 4px;
       cursor: pointer;
+      opacity: 0.75;
     }
 
     .frame-wrap {
@@ -174,11 +201,21 @@
 </head>
 <body>
   <div class="app-shell">
-    <div id="inappBanner" class="inapp-banner" role="alert">
+    <!-- แถบชวนติดตั้ง PWA (แสดงอัตโนมัติเมื่อเบราว์เซอร์รองรับและยังไม่ได้ติดตั้ง) -->
+    <div id="installBanner" class="top-banner install-banner" role="region" aria-label="ติดตั้งแอป">
+      <span>ติดตั้ง <strong>Pre-op</strong> ไว้บนหน้าจอหลักเพื่อเปิดใช้งานได้เร็วขึ้นค่ะ</span>
+      <div class="banner-actions">
+        <button type="button" id="installBtn" class="banner-btn teal">ติดตั้งแอป</button>
+        <button type="button" id="installCloseBtn" class="banner-close" aria-label="ปิด">&times;</button>
+      </div>
+    </div>
+
+    <!-- แถบแจ้งเตือนสำหรับ LINE / In-App Browser -->
+    <div id="inappBanner" class="top-banner inapp-banner" role="alert">
       <span>หากแนบไฟล์หรือเข้าสู่ระบบไม่ได้ แนะนำให้เปิดผ่านเบราว์เซอร์หลักค่ะ</span>
-      <div class="inapp-actions">
-        <a id="directOpenTop" class="inapp-link" href="https://script.google.com/macros/s/AKfycbydWy7LHgenelBybebjYXggx1gLLy_jVy6li9xFggrMiBqaPI713tFw7tgyZoX9C_If/exec" target="_top" rel="noopener">เปิดหน้าตรง</a>
-        <button type="button" class="inapp-close" aria-label="ปิดแถบแจ้งเตือน" onclick="document.getElementById('inappBanner').classList.remove('show')">&times;</button>
+      <div class="banner-actions">
+        <a id="directOpenTop" class="banner-btn" href="https://script.google.com/macros/s/AKfycbydWy7LHgenelBybebjYXggx1gLLy_jVy6li9xFggrMiBqaPI713tFw7tgyZoX9C_If/exec" target="_top" rel="noopener">เปิดหน้าตรง</a>
+        <button type="button" class="banner-close" aria-label="ปิดแถบแจ้งเตือน" onclick="document.getElementById('inappBanner').classList.remove('show')">&times;</button>
       </div>
     </div>
 
@@ -240,6 +277,49 @@
       if (/Line\/|FBAN|FBAV|Instagram/i.test(ua)) {
         document.getElementById("inappBanner").classList.add("show");
       }
+
+      // ลงทะเบียน Service Worker สำหรับ PWA
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        });
+      }
+
+      // จัดการปุ่มติดตั้ง PWA (Android / Chrome / Edge)
+      var deferredPrompt = null;
+      var installBanner = document.getElementById("installBanner");
+      var installBtn = document.getElementById("installBtn");
+      var installCloseBtn = document.getElementById("installCloseBtn");
+      var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        if (isStandalone) return;
+        try {
+          if (sessionStorage.getItem("preop_pwa_dismissed") === "1") return;
+        } catch (err) {}
+        deferredPrompt = e;
+        installBanner.classList.add("show");
+      });
+
+      installBtn.addEventListener("click", function () {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.finally(function () {
+          deferredPrompt = null;
+          installBanner.classList.remove("show");
+        });
+      });
+
+      installCloseBtn.addEventListener("click", function () {
+        installBanner.classList.remove("show");
+        try { sessionStorage.setItem("preop_pwa_dismissed", "1"); } catch (err) {}
+      });
+
+      window.addEventListener("appinstalled", function () {
+        deferredPrompt = null;
+        installBanner.classList.remove("show");
+      });
     })();
   </script>
 </body>
